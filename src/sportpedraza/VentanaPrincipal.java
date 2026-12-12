@@ -68,14 +68,26 @@ public class VentanaPrincipal extends JFrame {
         "Boxeo",
         "Boxeo"
     };
+    private boolean[] reservaInicialCancelada = new boolean[reservasSocio.length];
+
+    private String[] dniNuevos = new String[50];
+    private int totalDniNuevos = 0;
+
+    private String[] reservasNuevasSocio = new String[100];
+    private String[] reservasNuevasActividad = new String[100];
+    private boolean[] reservaCancelada = new boolean[100];
+    private int totalReservasNuevas = 0;
 
     private DefaultTableModel modeloSocios;
     private JTable tablaSocios;
     private JTextField txtDni;
     private JTextField txtNombre;
     private JComboBox<String> comboTarifa;
-    private JButton btnAnadir;
-    private JButton btnEliminar;
+
+    private DefaultTableModel modeloReservas;
+    private JTable tablaReservas;
+    private JComboBox<String> comboSocio;
+    private JComboBox<String> comboActividad;
 
     public VentanaPrincipal() {
         setTitle(NOMBRE_GIMNASIO);
@@ -97,6 +109,16 @@ public class VentanaPrincipal extends JFrame {
         menuBar.add(menuArchivo);
         setJMenuBar(menuBar);
 
+        JTabbedPane pestanas = new JTabbedPane();
+        pestanas.addTab("Socios", crearPanelSocios());
+        pestanas.addTab("Actividades y reservas", crearPanelReservas());
+        pestanas.addTab("Graficas", new JPanel());
+        pestanas.addTab("Ocupacion", new JPanel());
+
+        add(pestanas, BorderLayout.CENTER);
+    }
+
+    private JPanel crearPanelSocios() {
         JPanel panelSocios = new JPanel();
         panelSocios.setLayout(new BorderLayout());
 
@@ -112,33 +134,11 @@ public class VentanaPrincipal extends JFrame {
         String[] tarifas = {"Mensual", "Trimestral", "Anual"};
         comboTarifa = new JComboBox<String>(tarifas);
 
-        btnAnadir = new JButton("Anadir");
+        JButton btnAnadir = new JButton("Anadir");
         btnAnadir.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                String dni = txtDni.getText();
-                String nombre = txtNombre.getText();
-                String tarifa = comboTarifa.getSelectedItem().toString();
-
-                if (dni.equals("") || nombre.equals("")) {
-                    JOptionPane.showMessageDialog(VentanaPrincipal.this, "Faltan datos");
-                } else {
-                    boolean repetido = false;
-                    for (int i = 0; i < modeloSocios.getRowCount(); i++) {
-                        if (modeloSocios.getValueAt(i, 0).toString().equalsIgnoreCase(dni)) {
-                            repetido = true;
-                        }
-                    }
-
-                    if (repetido) {
-                        JOptionPane.showMessageDialog(VentanaPrincipal.this, "Ese DNI ya existe");
-                    } else {
-                        String[] fila = {dni, nombre, tarifa};
-                        modeloSocios.addRow(fila);
-                        txtDni.setText("");
-                        txtNombre.setText("");
-                    }
-                }
+                anadirSocio();
             }
         });
 
@@ -150,43 +150,207 @@ public class VentanaPrincipal extends JFrame {
         panelArriba.add(comboTarifa);
         panelArriba.add(btnAnadir);
 
-        String[] columnas = {"DNI", "Nombre", "Tarifa"};
-        modeloSocios = new DefaultTableModel(columnas, 0);
+        String[] columnasSocios = {"DNI", "Nombre", "Tarifa"};
+        modeloSocios = new DefaultTableModel(columnasSocios, 0);
         for (int i = 0; i < sociosDni.length; i++) {
             String[] fila = {sociosDni[i], sociosNombre[i], sociosTarifa[i]};
             modeloSocios.addRow(fila);
         }
 
         tablaSocios = new JTable(modeloSocios);
-        JScrollPane scroll = new JScrollPane(tablaSocios);
+        JScrollPane scrollSocios = new JScrollPane(tablaSocios);
 
         JPanel panelAbajo = new JPanel();
         panelAbajo.setLayout(new FlowLayout());
-        btnEliminar = new JButton("Eliminar");
+
+        JButton btnEliminar = new JButton("Eliminar");
         btnEliminar.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                int fila = tablaSocios.getSelectedRow();
-                if (fila == -1) {
-                    JOptionPane.showMessageDialog(VentanaPrincipal.this, "Selecciona una fila");
-                } else {
-                    modeloSocios.removeRow(fila);
-                }
+                eliminarSocio();
             }
         });
         panelAbajo.add(btnEliminar);
 
         panelSocios.add(panelArriba, BorderLayout.NORTH);
-        panelSocios.add(scroll, BorderLayout.CENTER);
+        panelSocios.add(scrollSocios, BorderLayout.CENTER);
         panelSocios.add(panelAbajo, BorderLayout.SOUTH);
 
-        JTabbedPane pestanas = new JTabbedPane();
-        pestanas.addTab("Socios", panelSocios);
-        pestanas.addTab("Actividades y reservas", new JPanel());
-        pestanas.addTab("Graficas", new JPanel());
-        pestanas.addTab("Ocupacion", new JPanel());
+        return panelSocios;
+    }
 
-        add(pestanas, BorderLayout.CENTER);
+    private void anadirSocio() {
+        String dni = txtDni.getText();
+        String nombre = txtNombre.getText();
+        String tarifa = comboTarifa.getSelectedItem().toString();
+
+        if (dni.equals("") || nombre.equals("")) {
+            JOptionPane.showMessageDialog(VentanaPrincipal.this, "Faltan datos");
+        } else {
+            boolean repetido = false;
+            for (int i = 0; i < sociosDni.length; i++) {
+                if (sociosDni[i].equalsIgnoreCase(dni)) {
+                    repetido = true;
+                }
+            }
+            for (int i = 0; i < totalDniNuevos; i++) {
+                if (dniNuevos[i].equalsIgnoreCase(dni)) {
+                    repetido = true;
+                }
+            }
+
+            if (repetido) {
+                JOptionPane.showMessageDialog(VentanaPrincipal.this, "Ese DNI ya existe");
+            } else {
+                String[] fila = {dni, nombre, tarifa};
+                modeloSocios.addRow(fila);
+                dniNuevos[totalDniNuevos] = dni;
+                totalDniNuevos++;
+                comboSocio.addItem(nombre);
+                txtDni.setText("");
+                txtNombre.setText("");
+            }
+        }
+    }
+
+    private void eliminarSocio() {
+        int fila = tablaSocios.getSelectedRow();
+        if (fila == -1) {
+            JOptionPane.showMessageDialog(VentanaPrincipal.this, "Selecciona una fila");
+        } else {
+            modeloSocios.removeRow(fila);
+        }
+    }
+
+    private JPanel crearPanelReservas() {
+        JPanel panelReservas = new JPanel();
+        panelReservas.setLayout(new BorderLayout());
+
+        JPanel panelReservasArriba = new JPanel();
+        panelReservasArriba.setLayout(new FlowLayout());
+
+        JLabel lblSocio = new JLabel("Socio:");
+        comboSocio = new JComboBox<String>(sociosNombre);
+
+        JLabel lblActividad = new JLabel("Actividad:");
+        comboActividad = new JComboBox<String>(actividadesNombre);
+
+        JButton btnReservar = new JButton("Reservar");
+        btnReservar.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                reservarPlaza();
+            }
+        });
+
+        panelReservasArriba.add(lblSocio);
+        panelReservasArriba.add(comboSocio);
+        panelReservasArriba.add(lblActividad);
+        panelReservasArriba.add(comboActividad);
+        panelReservasArriba.add(btnReservar);
+
+        String[] columnasReservas = {"Socio", "Actividad"};
+        modeloReservas = new DefaultTableModel(columnasReservas, 0);
+        for (int i = 0; i < reservasSocio.length; i++) {
+            String[] fila = {reservasSocio[i], reservasActividad[i]};
+            modeloReservas.addRow(fila);
+        }
+
+        tablaReservas = new JTable(modeloReservas);
+        JScrollPane scrollReservas = new JScrollPane(tablaReservas);
+
+        JPanel panelReservasAbajo = new JPanel();
+        panelReservasAbajo.setLayout(new FlowLayout());
+
+        JButton btnCancelarReserva = new JButton("Cancelar reserva");
+        btnCancelarReserva.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                cancelarReserva();
+            }
+        });
+        panelReservasAbajo.add(btnCancelarReserva);
+
+        panelReservas.add(panelReservasArriba, BorderLayout.NORTH);
+        panelReservas.add(scrollReservas, BorderLayout.CENTER);
+        panelReservas.add(panelReservasAbajo, BorderLayout.SOUTH);
+
+        return panelReservas;
+    }
+
+    private void reservarPlaza() {
+        String socio = comboSocio.getSelectedItem().toString();
+        String actividad = comboActividad.getSelectedItem().toString();
+
+        int maxPlazas = 0;
+        for (int i = 0; i < actividadesNombre.length; i++) {
+            if (actividadesNombre[i].equals(actividad)) {
+                maxPlazas = actividadesPlazas[i];
+            }
+        }
+
+        int ocupadas = 0;
+        boolean yaReservada = false;
+
+        for (int i = 0; i < reservasSocio.length; i++) {
+            if (!reservaInicialCancelada[i]) {
+                if (reservasActividad[i].equals(actividad)) {
+                    ocupadas++;
+                }
+                if (reservasSocio[i].equals(socio) && reservasActividad[i].equals(actividad)) {
+                    yaReservada = true;
+                }
+            }
+        }
+
+        for (int i = 0; i < totalReservasNuevas; i++) {
+            if (!reservaCancelada[i]) {
+                if (reservasNuevasActividad[i].equals(actividad)) {
+                    ocupadas++;
+                }
+                if (reservasNuevasSocio[i].equals(socio) && reservasNuevasActividad[i].equals(actividad)) {
+                    yaReservada = true;
+                }
+            }
+        }
+
+        if (yaReservada) {
+            JOptionPane.showMessageDialog(VentanaPrincipal.this, "Ese socio ya tiene reserva en esa actividad");
+        } else if (ocupadas >= maxPlazas) {
+            JOptionPane.showMessageDialog(VentanaPrincipal.this, "No quedan plazas disponibles");
+        } else {
+            String[] fila = {socio, actividad};
+            modeloReservas.addRow(fila);
+            reservasNuevasSocio[totalReservasNuevas] = socio;
+            reservasNuevasActividad[totalReservasNuevas] = actividad;
+            reservaCancelada[totalReservasNuevas] = false;
+            totalReservasNuevas++;
+        }
+    }
+
+    private void cancelarReserva() {
+        int fila = tablaReservas.getSelectedRow();
+        if (fila == -1) {
+            JOptionPane.showMessageDialog(VentanaPrincipal.this, "Selecciona una reserva");
+        } else {
+            String socio = modeloReservas.getValueAt(fila, 0).toString();
+            String actividad = modeloReservas.getValueAt(fila, 1).toString();
+
+            for (int i = 0; i < reservasSocio.length; i++) {
+                if (!reservaInicialCancelada[i] && reservasSocio[i].equals(socio) && reservasActividad[i].equals(actividad)) {
+                    reservaInicialCancelada[i] = true;
+                }
+            }
+
+            for (int i = 0; i < totalReservasNuevas; i++) {
+                if (!reservaCancelada[i] && reservasNuevasSocio[i].equals(socio) && reservasNuevasActividad[i].equals(actividad)) {
+                    reservaCancelada[i] = true;
+                    break;
+                }
+            }
+
+            modeloReservas.removeRow(fila);
+        }
     }
 
     public static void main(String[] args) {

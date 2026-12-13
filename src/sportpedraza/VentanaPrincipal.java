@@ -93,6 +93,9 @@ public class VentanaPrincipal extends JFrame {
     private JComboBox<String> comboSocio;
     private JComboBox<String> comboActividad;
 
+    private DefaultTableModel modeloOcupacion;
+    private JTable tablaOcupacion;
+
     private JPanel panelGraficas;
 
     public VentanaPrincipal() {
@@ -121,7 +124,7 @@ public class VentanaPrincipal extends JFrame {
         pestanas.addTab("Socios", crearPanelSocios());
         pestanas.addTab("Actividades y reservas", crearPanelReservas());
         pestanas.addTab("Graficas", panelGraficas);
-        pestanas.addTab("Ocupacion", new JPanel());
+        pestanas.addTab("Ocupacion", crearPanelOcupacion());
 
         add(pestanas, BorderLayout.CENTER);
     }
@@ -335,6 +338,7 @@ public class VentanaPrincipal extends JFrame {
             reservasNuevasActividad[totalReservasNuevas] = actividad;
             reservaCancelada[totalReservasNuevas] = false;
             totalReservasNuevas++;
+            actualizarOcupacion();
         }
     }
 
@@ -361,6 +365,7 @@ public class VentanaPrincipal extends JFrame {
             }
 
             modeloReservas.removeRow(fila);
+            actualizarOcupacion();
         }
     }
 
@@ -420,6 +425,47 @@ public class VentanaPrincipal extends JFrame {
 
         panel.setBackground(Color.WHITE);
         return panel;
+    }
+
+    private JPanel crearPanelOcupacion() {
+        JPanel panelOcupacion = new JPanel();
+        panelOcupacion.setLayout(new BorderLayout());
+
+        String[] columnasOcupacion = {"Actividad", "Plazas totales", "Ocupadas", "Libres"};
+        modeloOcupacion = new DefaultTableModel(columnasOcupacion, 0);
+        tablaOcupacion = new JTable(modeloOcupacion);
+        JScrollPane scrollOcupacion = new JScrollPane(tablaOcupacion);
+
+        actualizarOcupacion();
+
+        panelOcupacion.add(scrollOcupacion, BorderLayout.CENTER);
+        return panelOcupacion;
+    }
+
+    private void actualizarOcupacion() {
+        modeloOcupacion.setRowCount(0);
+
+        for (int i = 0; i < actividadesNombre.length; i++) {
+            String actividad = actividadesNombre[i];
+            int totales = actividadesPlazas[i];
+            int ocupadas = 0;
+
+            for (int j = 0; j < reservasSocio.length; j++) {
+                if (!reservaInicialCancelada[j] && reservasActividad[j].equals(actividad)) {
+                    ocupadas++;
+                }
+            }
+
+            for (int j = 0; j < totalReservasNuevas; j++) {
+                if (!reservaCancelada[j] && reservasNuevasActividad[j].equals(actividad)) {
+                    ocupadas++;
+                }
+            }
+
+            int libres = totales - ocupadas;
+            Object[] fila = {actividad, totales, ocupadas, libres};
+            modeloOcupacion.addRow(fila);
+        }
     }
 
     public static void main(String[] args) {

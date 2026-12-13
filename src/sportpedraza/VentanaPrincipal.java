@@ -1,7 +1,11 @@
 package sportpedraza;
 
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
@@ -89,6 +93,8 @@ public class VentanaPrincipal extends JFrame {
     private JComboBox<String> comboSocio;
     private JComboBox<String> comboActividad;
 
+    private JPanel panelGraficas;
+
     public VentanaPrincipal() {
         setTitle(NOMBRE_GIMNASIO);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
@@ -109,10 +115,12 @@ public class VentanaPrincipal extends JFrame {
         menuBar.add(menuArchivo);
         setJMenuBar(menuBar);
 
+        panelGraficas = crearPanelGraficas();
+
         JTabbedPane pestanas = new JTabbedPane();
         pestanas.addTab("Socios", crearPanelSocios());
         pestanas.addTab("Actividades y reservas", crearPanelReservas());
-        pestanas.addTab("Graficas", new JPanel());
+        pestanas.addTab("Graficas", panelGraficas);
         pestanas.addTab("Ocupacion", new JPanel());
 
         add(pestanas, BorderLayout.CENTER);
@@ -209,6 +217,7 @@ public class VentanaPrincipal extends JFrame {
                 comboSocio.addItem(nombre);
                 txtDni.setText("");
                 txtNombre.setText("");
+                panelGraficas.repaint();
             }
         }
     }
@@ -219,6 +228,7 @@ public class VentanaPrincipal extends JFrame {
             JOptionPane.showMessageDialog(VentanaPrincipal.this, "Selecciona una fila");
         } else {
             modeloSocios.removeRow(fila);
+            panelGraficas.repaint();
         }
     }
 
@@ -339,6 +349,7 @@ public class VentanaPrincipal extends JFrame {
             for (int i = 0; i < reservasSocio.length; i++) {
                 if (!reservaInicialCancelada[i] && reservasSocio[i].equals(socio) && reservasActividad[i].equals(actividad)) {
                     reservaInicialCancelada[i] = true;
+                    break;
                 }
             }
 
@@ -351,6 +362,64 @@ public class VentanaPrincipal extends JFrame {
 
             modeloReservas.removeRow(fila);
         }
+    }
+
+    private JPanel crearPanelGraficas() {
+        JPanel panel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+
+                Graphics2D g2 = (Graphics2D) g;
+
+                int mensual = 0;
+                int trimestral = 0;
+                int anual = 0;
+
+                if (modeloSocios != null) {
+                    for (int i = 0; i < modeloSocios.getRowCount(); i++) {
+                        String tarifa = modeloSocios.getValueAt(i, 2).toString();
+                        if (tarifa.equals("Mensual")) {
+                            mensual++;
+                        } else if (tarifa.equals("Trimestral")) {
+                            trimestral++;
+                        } else if (tarifa.equals("Anual")) {
+                            anual++;
+                        }
+                    }
+                }
+
+                String[] tarifas = {"Mensual", "Trimestral", "Anual"};
+                int[] cantidades = {mensual, trimestral, anual};
+
+                g2.setColor(Color.BLACK);
+                g2.setFont(new Font("Arial", Font.BOLD, 18));
+                g2.drawString("Socios por tarifa", 140, 30);
+
+                int baseY = 280;
+                int anchoBarra = 70;
+                int separacion = 110;
+                int escala = 25;
+
+                g2.drawLine(40, baseY, 400, baseY);
+
+                for (int i = 0; i < cantidades.length; i++) {
+                    int x = 55 + i * separacion;
+                    int altura = cantidades[i] * escala;
+                    int y = baseY - altura;
+
+                    g2.setColor(new Color(70, 130, 220));
+                    g2.fillRect(x, y, anchoBarra, altura);
+
+                    g2.setColor(Color.BLACK);
+                    g2.drawString("" + cantidades[i], x + 28, y - 10);
+                    g2.drawString(tarifas[i], x + 5, baseY + 25);
+                }
+            }
+        };
+
+        panel.setBackground(Color.WHITE);
+        return panel;
     }
 
     public static void main(String[] args) {

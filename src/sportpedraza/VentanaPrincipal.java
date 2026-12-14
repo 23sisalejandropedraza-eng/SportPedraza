@@ -22,6 +22,9 @@ import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.Timer;
+import javax.swing.event.ChangeEvent;
+import javax.swing.event.ChangeListener;
 import javax.swing.table.DefaultTableModel;
 
 public class VentanaPrincipal extends JFrame {
@@ -97,6 +100,8 @@ public class VentanaPrincipal extends JFrame {
     private JTable tablaOcupacion;
 
     private JPanel panelGraficas;
+    private int[] alturasActuales = new int[3];
+    private Timer timerGrafica;
 
     public VentanaPrincipal() {
         setTitle(NOMBRE_GIMNASIO);
@@ -120,13 +125,23 @@ public class VentanaPrincipal extends JFrame {
 
         panelGraficas = crearPanelGraficas();
 
-        JTabbedPane pestanas = new JTabbedPane();
+        final JTabbedPane pestanas = new JTabbedPane();
         pestanas.addTab("Socios", crearPanelSocios());
         pestanas.addTab("Actividades y reservas", crearPanelReservas());
         pestanas.addTab("Graficas", panelGraficas);
         pestanas.addTab("Ocupacion", crearPanelOcupacion());
 
+        pestanas.addChangeListener(new ChangeListener() {
+            @Override
+            public void stateChanged(ChangeEvent e) {
+                if (pestanas.getSelectedComponent() == panelGraficas) {
+                    iniciarAnimacionGrafica();
+                }
+            }
+        });
+
         add(pestanas, BorderLayout.CENTER);
+        iniciarAnimacionGrafica();
     }
 
     private JPanel crearPanelSocios() {
@@ -220,7 +235,7 @@ public class VentanaPrincipal extends JFrame {
                 comboSocio.addItem(nombre);
                 txtDni.setText("");
                 txtNombre.setText("");
-                panelGraficas.repaint();
+                iniciarAnimacionGrafica();
             }
         }
     }
@@ -232,8 +247,9 @@ public class VentanaPrincipal extends JFrame {
         } else {
             String nombreEliminado = modeloSocios.getValueAt(fila, 1).toString();
             modeloSocios.removeRow(fila);
+            tablaSocios.clearSelection();
             comboSocio.removeItem(nombreEliminado);
-            panelGraficas.repaint();
+            iniciarAnimacionGrafica();
         }
     }
 
@@ -372,8 +388,67 @@ public class VentanaPrincipal extends JFrame {
             }
 
             modeloReservas.removeRow(fila);
+            tablaReservas.clearSelection();
             actualizarOcupacion();
         }
+    }
+
+    private int[] obtenerCantidadesTarifas() {
+        int mensual = 0;
+        int trimestral = 0;
+        int anual = 0;
+
+        if (modeloSocios != null) {
+            for (int i = 0; i < modeloSocios.getRowCount(); i++) {
+                String tarifa = modeloSocios.getValueAt(i, 2).toString();
+                if (tarifa.equals("Mensual")) {
+                    mensual++;
+                } else if (tarifa.equals("Trimestral")) {
+                    trimestral++;
+                } else if (tarifa.equals("Anual")) {
+                    anual++;
+                }
+            }
+        }
+
+        return new int[]{mensual, trimestral, anual};
+    }
+
+    private void iniciarAnimacionGrafica() {
+        for (int i = 0; i < alturasActuales.length; i++) {
+            alturasActuales[i] = 0;
+        }
+
+        if (timerGrafica != null && timerGrafica.isRunning()) {
+            timerGrafica.stop();
+        }
+
+        final int escala = 25;
+        timerGrafica = new Timer(15, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                int[] cantidades = obtenerCantidadesTarifas();
+                boolean terminada = true;
+
+                for (int i = 0; i < cantidades.length; i++) {
+                    int objetivo = cantidades[i] * escala;
+                    if (alturasActuales[i] < objetivo) {
+                        alturasActuales[i] += 3;
+                        if (alturasActuales[i] > objetivo) {
+                            alturasActuales[i] = objetivo;
+                        }
+                        terminada = false;
+                    }
+                }
+
+                panelGraficas.repaint();
+
+                if (terminada) {
+                    timerGrafica.stop();
+                }
+            }
+        });
+        timerGrafica.start();
     }
 
     private JPanel crearPanelGraficas() {
@@ -384,25 +459,8 @@ public class VentanaPrincipal extends JFrame {
 
                 Graphics2D g2 = (Graphics2D) g;
 
-                int mensual = 0;
-                int trimestral = 0;
-                int anual = 0;
-
-                if (modeloSocios != null) {
-                    for (int i = 0; i < modeloSocios.getRowCount(); i++) {
-                        String tarifa = modeloSocios.getValueAt(i, 2).toString();
-                        if (tarifa.equals("Mensual")) {
-                            mensual++;
-                        } else if (tarifa.equals("Trimestral")) {
-                            trimestral++;
-                        } else if (tarifa.equals("Anual")) {
-                            anual++;
-                        }
-                    }
-                }
-
                 String[] tarifas = {"Mensual", "Trimestral", "Anual"};
-                int[] cantidades = {mensual, trimestral, anual};
+                int[] cantidades = obtenerCantidadesTarifas();
 
                 g2.setColor(Color.BLACK);
                 g2.setFont(new Font("Arial", Font.BOLD, 18));
@@ -411,13 +469,12 @@ public class VentanaPrincipal extends JFrame {
                 int baseY = 280;
                 int anchoBarra = 70;
                 int separacion = 110;
-                int escala = 25;
 
                 g2.drawLine(40, baseY, 400, baseY);
 
                 for (int i = 0; i < cantidades.length; i++) {
                     int x = 55 + i * separacion;
-                    int altura = cantidades[i] * escala;
+                    int altura = alturasActuales[i];
                     int y = baseY - altura;
 
                     g2.setColor(Color.ORANGE);

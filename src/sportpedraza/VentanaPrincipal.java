@@ -23,8 +23,6 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.Timer;
-import javax.swing.event.ChangeEvent;
-import javax.swing.event.ChangeListener;
 import javax.swing.table.DefaultTableModel;
 
 public class VentanaPrincipal extends JFrame {
@@ -96,12 +94,12 @@ public class VentanaPrincipal extends JFrame {
     private JComboBox<String> comboSocio;
     private JComboBox<String> comboActividad;
 
-    private DefaultTableModel modeloOcupacion;
-    private JTable tablaOcupacion;
-
     private JPanel panelGraficas;
-    private int[] alturasActuales = new int[3];
-    private Timer timerGrafica;
+
+    private JComboBox<String> comboActividadOcupacion;
+    private JPanel panelBarraOcupacion;
+    private int alturaBarraActual = 0;
+    private Timer timerOcupacion;
 
     public VentanaPrincipal() {
         setTitle(NOMBRE_GIMNASIO);
@@ -125,23 +123,14 @@ public class VentanaPrincipal extends JFrame {
 
         panelGraficas = crearPanelGraficas();
 
-        final JTabbedPane pestanas = new JTabbedPane();
+        JTabbedPane pestanas = new JTabbedPane();
         pestanas.addTab("Socios", crearPanelSocios());
         pestanas.addTab("Actividades y reservas", crearPanelReservas());
         pestanas.addTab("Graficas", panelGraficas);
         pestanas.addTab("Ocupacion", crearPanelOcupacion());
 
-        pestanas.addChangeListener(new ChangeListener() {
-            @Override
-            public void stateChanged(ChangeEvent e) {
-                if (pestanas.getSelectedComponent() == panelGraficas) {
-                    iniciarAnimacionGrafica();
-                }
-            }
-        });
-
         add(pestanas, BorderLayout.CENTER);
-        iniciarAnimacionGrafica();
+        iniciarAnimacionOcupacion();
     }
 
     private JPanel crearPanelSocios() {
@@ -235,7 +224,6 @@ public class VentanaPrincipal extends JFrame {
                 comboSocio.addItem(nombre);
                 txtDni.setText("");
                 txtNombre.setText("");
-                iniciarAnimacionGrafica();
             }
         }
     }
@@ -249,7 +237,6 @@ public class VentanaPrincipal extends JFrame {
             modeloSocios.removeRow(fila);
             tablaSocios.clearSelection();
             comboSocio.removeItem(nombreEliminado);
-            iniciarAnimacionGrafica();
         }
     }
 
@@ -309,6 +296,52 @@ public class VentanaPrincipal extends JFrame {
         return panelReservas;
     }
 
+    private int contarReservasActividad(String actividad) {
+        int total = 0;
+
+        for (int i = 0; i < reservasSocio.length; i++) {
+            if (!reservaInicialCancelada[i] && reservasActividad[i].equals(actividad)) {
+                total++;
+            }
+        }
+
+        for (int i = 0; i < totalReservasNuevas; i++) {
+            if (!reservaCancelada[i] && reservasNuevasActividad[i].equals(actividad)) {
+                total++;
+            }
+        }
+
+        return total;
+    }
+
+    private int obtenerMaxPlazasActividad(String actividad) {
+        for (int i = 0; i < actividadesNombre.length; i++) {
+            if (actividadesNombre[i].equals(actividad)) {
+                return actividadesPlazas[i];
+            }
+        }
+        return 0;
+    }
+
+    private int calcularPorcentajeActividad(String actividad) {
+        int maxPlazas = obtenerMaxPlazasActividad(actividad);
+        int ocupadas = contarReservasActividad(actividad);
+        if (maxPlazas > 0) {
+            return (ocupadas * 100) / maxPlazas;
+        }
+        return 0;
+    }
+
+    private Color obtenerColorPorcentaje(int porcentaje) {
+        if (porcentaje >= 80) {
+            return Color.RED;
+        } else if (porcentaje >= 50) {
+            return Color.ORANGE;
+        } else {
+            return Color.GREEN;
+        }
+    }
+
     private void reservarPlaza() {
         if (comboSocio.getSelectedItem() == null) {
             JOptionPane.showMessageDialog(VentanaPrincipal.this, "No hay socios disponibles");
@@ -317,36 +350,19 @@ public class VentanaPrincipal extends JFrame {
 
         String socio = comboSocio.getSelectedItem().toString();
         String actividad = comboActividad.getSelectedItem().toString();
-
-        int maxPlazas = 0;
-        for (int i = 0; i < actividadesNombre.length; i++) {
-            if (actividadesNombre[i].equals(actividad)) {
-                maxPlazas = actividadesPlazas[i];
-            }
-        }
-
-        int ocupadas = 0;
+        int maxPlazas = obtenerMaxPlazasActividad(actividad);
+        int ocupadas = contarReservasActividad(actividad);
         boolean yaReservada = false;
 
         for (int i = 0; i < reservasSocio.length; i++) {
-            if (!reservaInicialCancelada[i]) {
-                if (reservasActividad[i].equals(actividad)) {
-                    ocupadas++;
-                }
-                if (reservasSocio[i].equals(socio) && reservasActividad[i].equals(actividad)) {
-                    yaReservada = true;
-                }
+            if (!reservaInicialCancelada[i] && reservasSocio[i].equals(socio) && reservasActividad[i].equals(actividad)) {
+                yaReservada = true;
             }
         }
 
         for (int i = 0; i < totalReservasNuevas; i++) {
-            if (!reservaCancelada[i]) {
-                if (reservasNuevasActividad[i].equals(actividad)) {
-                    ocupadas++;
-                }
-                if (reservasNuevasSocio[i].equals(socio) && reservasNuevasActividad[i].equals(actividad)) {
-                    yaReservada = true;
-                }
+            if (!reservaCancelada[i] && reservasNuevasSocio[i].equals(socio) && reservasNuevasActividad[i].equals(actividad)) {
+                yaReservada = true;
             }
         }
 
@@ -361,7 +377,8 @@ public class VentanaPrincipal extends JFrame {
             reservasNuevasActividad[totalReservasNuevas] = actividad;
             reservaCancelada[totalReservasNuevas] = false;
             totalReservasNuevas++;
-            actualizarOcupacion();
+            panelGraficas.repaint();
+            iniciarAnimacionOcupacion();
         }
     }
 
@@ -389,66 +406,9 @@ public class VentanaPrincipal extends JFrame {
 
             modeloReservas.removeRow(fila);
             tablaReservas.clearSelection();
-            actualizarOcupacion();
+            panelGraficas.repaint();
+            iniciarAnimacionOcupacion();
         }
-    }
-
-    private int[] obtenerCantidadesTarifas() {
-        int mensual = 0;
-        int trimestral = 0;
-        int anual = 0;
-
-        if (modeloSocios != null) {
-            for (int i = 0; i < modeloSocios.getRowCount(); i++) {
-                String tarifa = modeloSocios.getValueAt(i, 2).toString();
-                if (tarifa.equals("Mensual")) {
-                    mensual++;
-                } else if (tarifa.equals("Trimestral")) {
-                    trimestral++;
-                } else if (tarifa.equals("Anual")) {
-                    anual++;
-                }
-            }
-        }
-
-        return new int[]{mensual, trimestral, anual};
-    }
-
-    private void iniciarAnimacionGrafica() {
-        for (int i = 0; i < alturasActuales.length; i++) {
-            alturasActuales[i] = 0;
-        }
-
-        if (timerGrafica != null && timerGrafica.isRunning()) {
-            timerGrafica.stop();
-        }
-
-        final int escala = 25;
-        timerGrafica = new Timer(15, new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                int[] cantidades = obtenerCantidadesTarifas();
-                boolean terminada = true;
-
-                for (int i = 0; i < cantidades.length; i++) {
-                    int objetivo = cantidades[i] * escala;
-                    if (alturasActuales[i] < objetivo) {
-                        alturasActuales[i] += 3;
-                        if (alturasActuales[i] > objetivo) {
-                            alturasActuales[i] = objetivo;
-                        }
-                        terminada = false;
-                    }
-                }
-
-                panelGraficas.repaint();
-
-                if (terminada) {
-                    timerGrafica.stop();
-                }
-            }
-        });
-        timerGrafica.start();
     }
 
     private JPanel crearPanelGraficas() {
@@ -459,30 +419,31 @@ public class VentanaPrincipal extends JFrame {
 
                 Graphics2D g2 = (Graphics2D) g;
 
-                String[] tarifas = {"Mensual", "Trimestral", "Anual"};
-                int[] cantidades = obtenerCantidadesTarifas();
-
                 g2.setColor(Color.BLACK);
                 g2.setFont(new Font("Arial", Font.BOLD, 18));
-                g2.drawString("Socios por tarifa", 140, 30);
+                g2.drawString("Reservas por actividad", 120, 35);
 
-                int baseY = 280;
-                int anchoBarra = 70;
-                int separacion = 110;
+                int inicioX = 140;
+                int inicioY = 75;
+                int separacionY = 65;
+                int altoBarra = 30;
+                int escalaAncho = 35;
 
-                g2.drawLine(40, baseY, 400, baseY);
-
-                for (int i = 0; i < cantidades.length; i++) {
-                    int x = 55 + i * separacion;
-                    int altura = alturasActuales[i];
-                    int y = baseY - altura;
-
-                    g2.setColor(Color.ORANGE);
-                    g2.fillRect(x, y, anchoBarra, altura);
+                for (int i = 0; i < actividadesNombre.length; i++) {
+                    String actividad = actividadesNombre[i];
+                    int totalReservas = contarReservasActividad(actividad);
+                    int y = inicioY + i * separacionY;
+                    int anchoBarra = totalReservas * escalaAncho;
 
                     g2.setColor(Color.BLACK);
-                    g2.drawString("" + cantidades[i], x + 28, y - 10);
-                    g2.drawString(tarifas[i], x + 5, baseY + 25);
+                    g2.setFont(new Font("Arial", Font.PLAIN, 14));
+                    g2.drawString(actividad, 35, y + 20);
+
+                    g2.setColor(new Color(70, 130, 220));
+                    g2.fillRect(inicioX, y, anchoBarra, altoBarra);
+
+                    g2.setColor(Color.BLACK);
+                    g2.drawString("" + totalReservas, inicioX + anchoBarra + 10, y + 20);
                 }
             }
         };
@@ -491,45 +452,87 @@ public class VentanaPrincipal extends JFrame {
         return panel;
     }
 
+    private void iniciarAnimacionOcupacion() {
+        alturaBarraActual = 0;
+
+        if (timerOcupacion != null && timerOcupacion.isRunning()) {
+            timerOcupacion.stop();
+        }
+
+        timerOcupacion = new Timer(15, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                String actividadSeleccionada = comboActividadOcupacion.getSelectedItem().toString();
+                int porcentaje = calcularPorcentajeActividad(actividadSeleccionada);
+                int alturaObjetivo = porcentaje * 2;
+
+                if (alturaBarraActual < alturaObjetivo) {
+                    alturaBarraActual += 4;
+                    if (alturaBarraActual > alturaObjetivo) {
+                        alturaBarraActual = alturaObjetivo;
+                    }
+                    panelBarraOcupacion.repaint();
+                } else {
+                    panelBarraOcupacion.repaint();
+                    timerOcupacion.stop();
+                }
+            }
+        });
+        timerOcupacion.start();
+    }
+
     private JPanel crearPanelOcupacion() {
         JPanel panelOcupacion = new JPanel();
         panelOcupacion.setLayout(new BorderLayout());
 
-        String[] columnasOcupacion = {"Actividad", "Plazas totales", "Ocupadas", "Libres"};
-        modeloOcupacion = new DefaultTableModel(columnasOcupacion, 0);
-        tablaOcupacion = new JTable(modeloOcupacion);
-        JScrollPane scrollOcupacion = new JScrollPane(tablaOcupacion);
+        JPanel panelSuperior = new JPanel();
+        panelSuperior.setLayout(new FlowLayout());
 
-        actualizarOcupacion();
+        JLabel lblActividad = new JLabel("Actividad:");
+        comboActividadOcupacion = new JComboBox<String>(actividadesNombre);
+        comboActividadOcupacion.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                iniciarAnimacionOcupacion();
+            }
+        });
 
-        panelOcupacion.add(scrollOcupacion, BorderLayout.CENTER);
+        panelSuperior.add(lblActividad);
+        panelSuperior.add(comboActividadOcupacion);
+
+        panelBarraOcupacion = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+
+                Graphics2D g2 = (Graphics2D) g;
+
+                String actividad = comboActividadOcupacion.getSelectedItem().toString();
+                int ocupadas = contarReservasActividad(actividad);
+                int totales = obtenerMaxPlazasActividad(actividad);
+                int porcentaje = calcularPorcentajeActividad(actividad);
+
+                int xBarra = 280;
+                int yBase = 290;
+                int anchoBarra = 90;
+                int alturaMaxima = 200;
+
+                g2.setColor(Color.BLACK);
+                g2.setFont(new Font("Arial", Font.BOLD, 16));
+                g2.drawString(actividad + " - " + ocupadas + "/" + totales + " (" + porcentaje + "%)", 180, 45);
+
+                g2.drawRect(xBarra, yBase - alturaMaxima, anchoBarra, alturaMaxima);
+
+                g2.setColor(obtenerColorPorcentaje(porcentaje));
+                g2.fillRect(xBarra, yBase - alturaBarraActual, anchoBarra, alturaBarraActual);
+            }
+        };
+        panelBarraOcupacion.setBackground(Color.WHITE);
+
+        panelOcupacion.add(panelSuperior, BorderLayout.NORTH);
+        panelOcupacion.add(panelBarraOcupacion, BorderLayout.CENTER);
+
         return panelOcupacion;
-    }
-
-    private void actualizarOcupacion() {
-        modeloOcupacion.setRowCount(0);
-
-        for (int i = 0; i < actividadesNombre.length; i++) {
-            String actividad = actividadesNombre[i];
-            int totales = actividadesPlazas[i];
-            int ocupadas = 0;
-
-            for (int j = 0; j < reservasSocio.length; j++) {
-                if (!reservaInicialCancelada[j] && reservasActividad[j].equals(actividad)) {
-                    ocupadas++;
-                }
-            }
-
-            for (int j = 0; j < totalReservasNuevas; j++) {
-                if (!reservaCancelada[j] && reservasNuevasActividad[j].equals(actividad)) {
-                    ocupadas++;
-                }
-            }
-
-            int libres = totales - ocupadas;
-            Object[] fila = {actividad, totales, ocupadas, libres};
-            modeloOcupacion.addRow(fila);
-        }
     }
 
     public static void main(String[] args) {

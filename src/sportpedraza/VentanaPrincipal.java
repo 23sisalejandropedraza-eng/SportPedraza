@@ -191,8 +191,8 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void anadirSocio() {
-        String dni = txtDni.getText();
-        String nombre = txtNombre.getText();
+        String dni = txtDni.getText().trim();
+        String nombre = txtNombre.getText().trim();
         String tarifa = comboTarifa.getSelectedItem().toString();
 
         if (dni.equals("") || nombre.equals("")) {
@@ -230,7 +230,9 @@ public class VentanaPrincipal extends JFrame {
         if (fila == -1) {
             JOptionPane.showMessageDialog(VentanaPrincipal.this, "Selecciona una fila");
         } else {
+            String nombreEliminado = modeloSocios.getValueAt(fila, 1).toString();
             modeloSocios.removeRow(fila);
+            comboSocio.removeItem(nombreEliminado);
             panelGraficas.repaint();
         }
     }
@@ -292,6 +294,11 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void reservarPlaza() {
+        if (comboSocio.getSelectedItem() == null) {
+            JOptionPane.showMessageDialog(VentanaPrincipal.this, "No hay socios disponibles");
+            return;
+        }
+
         String socio = comboSocio.getSelectedItem().toString();
         String actividad = comboActividad.getSelectedItem().toString();
 
@@ -413,7 +420,7 @@ public class VentanaPrincipal extends JFrame {
                     int altura = cantidades[i] * escala;
                     int y = baseY - altura;
 
-                    g2.setColor(new Color(70, 130, 220));
+                    g2.setColor(Color.ORANGE);
                     g2.fillRect(x, y, anchoBarra, altura);
 
                     g2.setColor(Color.BLACK);
